@@ -5,6 +5,40 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Positioned `update_section` receipts previously counted trailing sibling
+  blocks returned with the created rows, inflating `appended` and the MCP
+  `block_map`. Receipts now count only the created blocks, with shared append
+  receipt handling hardened by validating response counts and block-type order.
+
+## [1.1.1] - 2026-12-02
+
+### Fixed
+
+- **Positioned appends now report only the blocks they created.** When content
+  was appended after a specific block, Notion's response includes every block
+  that already followed it, and easy-notion-mcp passed those through as if new.
+  Counts and block maps are now correct. (#89, thanks @NightShadow09)
+
+### Security
+
+- **Dependencies updated to patched versions**, including
+  `@modelcontextprotocol/sdk` 1.32.2, `body-parser` 2.4.0 and `zod` 4.6.7.
+  **If you run easy-notion-mcp in HTTP mode, please upgrade.** Earlier versions
+  were exposed to a body-parser denial of service reachable before
+  authentication (GHSA-27r3-jxmh-p828) and to SDK issues reachable after
+  authentication. stdio mode was not affected. Details in
+  `.meta/audits/dep-vuln-exploitability-2026-12-01.md`. (#90)
+
+### Added
+
+- **Multi-architecture Docker image** (linux/amd64 and linux/arm64), published
+  to `ghcr.io/grey-iris/easy-notion-mcp` on each release. See
+  `docs/docker.md`. (#11, thanks @taranovegor)
+
 ## [1.1.0] - 2026-08-27
 
 ### Added
