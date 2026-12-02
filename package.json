@@ -49,15 +49,15 @@
     "LICENSE"
   ],
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.26.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@notionhq/client": "^5.20.0",
     "dotenv": "^17.2.3",
     "express": "^5.2.1",
     "marked": "^17.0.0"
   },
   "overrides": {
-    "hono": "^4.12.27",
-    "qs": "^6.15.3"
+    "hono": "^4.13.23",
+    "qs": "^6.17.1"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
