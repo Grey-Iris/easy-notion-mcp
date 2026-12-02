@@ -1,100 +1,92 @@
 # Running easy-notion-mcp with Docker
 
-## Quick Start
+The Docker image runs the stdio MCP server (`node dist/index.js`). Your MCP client starts the container and talks to it over stdin/stdout, the same way it would start `npx easy-notion-mcp`. Run it with `-i` so stdin stays open, and with `--rm` so each session's container is removed when it ends. There is no port to publish.
 
-Pull the latest image from GitHub Container Registry and run with an API token:
+Images are published to GitHub Container Registry for `linux/amd64` and `linux/arm64` on every release tag:
+
+- `ghcr.io/grey-iris/easy-notion-mcp:<version>` (for example `1.1.1`)
+- `ghcr.io/grey-iris/easy-notion-mcp:latest`
+
+## Quick start
 
 ```bash
 docker pull ghcr.io/grey-iris/easy-notion-mcp:latest
-docker run -p 3333:3333 \
-  -e NOTION_TOKEN=ntn_your_token_here \
+```
+
+The image contains no credentials. Pass your Notion integration token at run time:
+
+```bash
+docker run -i --rm \
+  -e NOTION_TOKEN=ntn_your_integration_token \
   ghcr.io/grey-iris/easy-notion-mcp:latest
 ```
 
-Access the MCP server at `http://localhost:3333/mcp`
+Run by hand, the server waits for JSON-RPC on stdin. In normal use your MCP client runs this command for you.
 
-## Build Locally
+## MCP client configuration
 
-```bash
-docker build -t notion-mcp:latest .
-docker run -p 3333:3333 \
-  -e NOTION_TOKEN=ntn_your_token_here \
-  notion-mcp:latest
+**Claude Desktop / Cursor / Windsurf:**
+
+```json
+{
+  "mcpServers": {
+    "notion": {
+      "command": "docker",
+      "args": [
+        "run", "-i", "--rm",
+        "-e", "NOTION_TOKEN",
+        "ghcr.io/grey-iris/easy-notion-mcp:latest"
+      ],
+      "env": {
+        "NOTION_TOKEN": "ntn_your_integration_token"
+      }
+    }
+  }
+}
 ```
 
-## HTTP Server Modes
+`-e NOTION_TOKEN` with no value tells Docker to copy the variable from the client's environment, so the token stays in the `env` block and out of the argument list. Add `"-e", "NOTION_ROOT_PAGE_ID"` (and the matching `env` entry) to set a default parent page.
 
-### Static Token (API Token)
+**Claude Code:**
 
 ```bash
-docker run -p 3333:3333 \
-  -e NOTION_TOKEN=ntn_your_token_here \
+claude mcp add notion -s user \
+  -e NOTION_TOKEN=ntn_your_integration_token \
+  -- docker run -i --rm -e NOTION_TOKEN ghcr.io/grey-iris/easy-notion-mcp:latest
+```
+
+## Environment variables
+
+| Variable | Required | Description |
+|---|---|---|
+| `NOTION_TOKEN` | Yes | Notion integration token |
+| `NOTION_ROOT_PAGE_ID` | No | Default parent page for `create_page` |
+| `NOTION_TRUST_CONTENT` | No | Set to `true` to skip the content notice on markdown read responses |
+| `NOTION_MCP_WORKSPACE_ROOT` | No | Directory the server may read local files from, for `create_page_from_file` and `file://` uploads (defaults to the container's working directory, `/app`) |
+
+See [Configuration](../README.md#configuration) in the README for details.
+
+## Reading local files
+
+`create_page_from_file` and `file://` uploads can only read files inside the container, and only under `NOTION_MCP_WORKSPACE_ROOT`. To use them, mount a host directory and point `NOTION_MCP_WORKSPACE_ROOT` at it. Paths you give the server are container paths (for example `/workspace/meeting.md`):
+
+```bash
+docker run -i --rm \
+  -e NOTION_TOKEN=ntn_your_integration_token \
+  -e NOTION_MCP_WORKSPACE_ROOT=/workspace \
+  -v "$PWD/notes:/workspace:ro" \
   ghcr.io/grey-iris/easy-notion-mcp:latest
 ```
 
-### OAuth
+The server runs as the unprivileged `node` user, so mounted files must be readable by it.
+
+## Building locally
 
 ```bash
-docker run -p 3333:3333 \
-  -e NOTION_OAUTH_CLIENT_ID=your_client_id \
-  -e NOTION_OAUTH_CLIENT_SECRET=your_client_secret \
-  -e OAUTH_REDIRECT_URI=https://your-domain.com/callback \
-  ghcr.io/grey-iris/easy-notion-mcp:latest
+docker build -t easy-notion-mcp .
+docker run -i --rm -e NOTION_TOKEN=ntn_your_integration_token easy-notion-mcp
 ```
 
-Visit `http://localhost:3333` to authorize.
+## HTTP mode
 
-> **Note:** `OAUTH_REDIRECT_URI` defaults to `http://localhost:3333/callback`. Override it
-> when deploying behind a reverse proxy or to a public URL.
-
-## Stdio Mode
-
-For MCP clients that communicate over stdin/stdout (e.g. Claude Desktop):
-
-```bash
-docker run -i \
-  -e NOTION_TOKEN=ntn_your_token_here \
-  ghcr.io/grey-iris/easy-notion-mcp:latest \
-  node dist/index.js
-```
-
-> **Note:** Stdio mode does not start an HTTP server — no `-p` flag is needed.
-
-## Using Environment Files
-
-Create a `.env` file:
-
-```env
-NOTION_TOKEN=ntn_your_token_here
-PORT=3333
-# NOTION_ROOT_PAGE_ID=your_page_id
-# NOTION_TRUST_CONTENT=true
-```
-
-Then pass it to the container:
-
-```bash
-docker run -p 3333:3333 \
-  --env-file .env \
-  ghcr.io/grey-iris/easy-notion-mcp:latest
-```
-
-## Environment Variables
-
-See [Configuration](../README.md#configuration) in the README for the full reference.
-
-### Required (choose one auth method)
-
-| Variable                                               | Mode                   | Description                           |
-|--------------------------------------------------------|------------------------|---------------------------------------|
-| `NOTION_TOKEN`                                         | HTTP (static) or Stdio | Notion internal integration token     |
-| `NOTION_OAUTH_CLIENT_ID`, `NOTION_OAUTH_CLIENT_SECRET` | HTTP (OAuth)           | OAuth credentials for user-level auth |
-
-### Optional
-
-| Variable               | Default                            | Description                                         |
-|------------------------|------------------------------------|-----------------------------------------------------|
-| `PORT`                 | `3333`                             | HTTP server port                                    |
-| `NOTION_ROOT_PAGE_ID`  | ~                                  | Default parent page for new pages                   |
-| `NOTION_TRUST_CONTENT` | ~                                  | Skip content notice prefix on `read_page` responses |
-| `OAUTH_REDIRECT_URI`   | `http://localhost:{PORT}/callback` | OAuth callback URL                                  |
+The image's default entrypoint is the stdio server. For the HTTP server (OAuth or a static bearer), see [OAuth / HTTP transport](../README.md#oauth--http-transport) in the README.

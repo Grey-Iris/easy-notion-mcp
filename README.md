@@ -237,7 +237,7 @@ Authorization: Bearer <your NOTION_MCP_BEARER value>
 
 ### With Docker
 
-See [Docker setup instructions](docs/docker.md) for building and running the server in a container with either OAuth or API token authentication.
+A multi-arch image (`linux/amd64`, `linux/arm64`) of the stdio server is published to `ghcr.io/grey-iris/easy-notion-mcp` on each release. See [Docker setup instructions](docs/docker.md) for MCP client configuration and environment variables.
 
 easy-notion-mcp works with any MCP-compatible client. The server runs via stdio (API token mode) or HTTP (OAuth or API token mode).
 
