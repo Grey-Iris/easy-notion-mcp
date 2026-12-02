@@ -41,16 +41,29 @@ jobs:
           # Fails closed: on any advisory not listed (any severity), on a report npm
           # could not produce, and on advisories that cannot be read as GHSA ids.
           # A listed id that is no longer reported gets a warning.
+          set -o pipefail
           ALLOWED_GHSAS=""
           REPORT="$RUNNER_TEMP/audit.json"
           AUDIT_EXIT=0
           npm audit --omit=dev --json > "$REPORT" || AUDIT_EXIT=$?
-          if ! jq -e '.metadata.vulnerabilities.total | numbers' "$REPORT" > /dev/null 2>&1; then
+          # A usable report: version 2, no error object, a vulnerability map whose
+          # size equals the reported total (a non-negative integer).
+          if ! jq -e '(.error == null) and (.auditReportVersion == 2)
+                and (.vulnerabilities | type == "object")
+                and (.metadata.vulnerabilities.total | type == "number" and . >= 0 and . == floor)
+                and ((.vulnerabilities | length) == .metadata.vulnerabilities.total)' "$REPORT" > /dev/null 2>&1; then
             echo "::error::npm audit produced no usable report (exit $AUDIT_EXIT)"
             cat "$REPORT" || true
             exit 1
           fi
           TOTAL=$(jq '.metadata.vulnerabilities.total' "$REPORT")
+          # npm audit exits non-zero when it finds advisories; a non-zero exit with
+          # nothing found means npm itself failed.
+          if [ "$TOTAL" -eq 0 ] && [ "$AUDIT_EXIT" -ne 0 ]; then
+            echo "::error::npm audit exited $AUDIT_EXIT but reported nothing"
+            cat "$REPORT"
+            exit 1
+          fi
           FOUND=$(jq -r '[.vulnerabilities[]?.via[]? | objects | (.url // "no-url")] | unique | .[]' "$REPORT" | sed -E 's|^https://github.com/advisories/||')
           if [ "$TOTAL" -gt 0 ] && [ -z "$FOUND" ]; then
             echo "::error::npm audit reports $TOTAL vulnerable packages but no advisory ids could be read"
