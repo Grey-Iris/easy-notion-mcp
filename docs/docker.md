@@ -13,7 +13,7 @@ Images are published to GitHub Container Registry for `linux/amd64` and `linux/a
 docker pull ghcr.io/grey-iris/easy-notion-mcp:latest
 ```
 
-The image contains no credentials. Pass your Notion integration token at run time:
+The image contains no credentials. Create an integration at [notion.so/profile/integrations](https://www.notion.so/profile/integrations), share your pages with it, and pass its token at run time:
 
 ```bash
 docker run -i --rm \
